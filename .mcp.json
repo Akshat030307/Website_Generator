@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "systeme": {
+      "type": "http",
+      "url": "https://mcp.systeme.io/mcp",
+      "headersHelper": "sh scripts/mcp-systeme-headers.sh"
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless", "--isolated"]
+    }
+  }
+}

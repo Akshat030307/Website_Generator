@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sitegen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F4F6F9; --surface: #FFFFFF; --ink: #16203A; --slate: #5A6478; --rule: #D9DEE7;
+    --cobalt: #2747D8; --cobalt-ink: #1B34A8; --done: #17845A; --warn: #A86A12; --bad: #B4322A;
+    --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+    --body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 15px/1.55 var(--body); }
+  a { color: var(--cobalt); }
+  :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; border-radius: 3px; }
+  [hidden] { display: none !important; }
+
+  header.top { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 16px 32px;
+    border-bottom: 1px solid var(--rule); background: var(--surface); }
+  .brand { font: 700 26px/1 var(--display); letter-spacing: -0.02em; margin: 0; }
+  .brand small { display: block; font: 400 13px/1.4 var(--body); color: var(--slate); letter-spacing: 0; margin-top: 4px; }
+  .health { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--slate); }
+  .health span { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); flex: none; display: inline-block; }
+  .dot.ok { background: var(--done); } .dot.no { background: var(--bad); } .dot.warn { background: var(--warn); }
+  .dot.run { background: var(--cobalt); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: calc(100vh - 74px); }
+  nav.rail { border-right: 1px solid var(--rule); padding: 24px 18px; background: var(--surface); }
+  nav.rail h2 { font: 600 14px/1.3 var(--display); margin: 22px 0 8px; color: var(--slate); }
+  nav.rail ul { list-style: none; margin: 0; padding: 0; }
+  nav.rail li button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: center;
+    width: 100%; padding: 7px 8px; border-radius: 6px; font-size: 14px; line-height: 1.35; }
+  nav.rail li button:hover { background: var(--paper); }
+  nav.rail li button.current { background: #E7ECFB; }
+  nav.rail li button:focus-visible { outline: 3px solid var(--cobalt); }
+  main { padding: 30px clamp(20px, 4vw, 48px) 120px; max-width: 1020px; }
+
+  h2.title { font: 700 clamp(28px, 3.4vw, 38px)/1.1 var(--display); letter-spacing: -0.02em; margin: 0 0 8px; }
+  p.lede { color: var(--slate); margin: 0 0 24px; max-width: 66ch; }
+  h3 { font: 600 18px/1.3 var(--display); margin: 34px 0 10px; }
+
+  .field { display: grid; gap: 6px; margin-bottom: 16px; max-width: 640px; }
+  .field label { font-weight: 600; font-size: 14px; }
+  .hint { font-size: 13px; color: var(--slate); }
+  input[type=text], input[type=url], input[type=password], select, textarea {
+    font: inherit; color: var(--ink); background: var(--surface); border: 1px solid #C4CBD8; border-radius: 7px; padding: 10px 12px; width: 100%; }
+  textarea { min-height: 80px; resize: vertical; }
+  textarea.code { font: 13px/1.5 var(--mono); min-height: 340px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; max-width: 640px; }
+  .two .field { max-width: none; }
+
+  button.btn { font: 600 15px/1 var(--body); border-radius: 7px; padding: 12px 18px; cursor: pointer;
+    border: 1px solid var(--cobalt); background: var(--cobalt); color: #fff; }
+  button.btn:hover { background: var(--cobalt-ink); }
+  button.btn.quiet { background: var(--surface); color: var(--cobalt); }
+  button.btn.quiet:hover { background: #EEF1FC; }
+  button.btn.small { padding: 7px 11px; font-size: 13px; }
+  button.btn.danger { border-color: var(--bad); color: var(--bad); background: var(--surface); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .note { border-left: 4px solid var(--warn); background: #FBF3E6; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 0 0 18px; max-width: 720px; font-size: 14px; }
+  .note.bad { border-color: var(--bad); background: #FBEAE8; } .note.good { border-color: var(--done); background: #E7F4EE; }
+  .msg { font-size: 14px; margin-top: 10px; min-height: 1.4em; } .msg.bad { color: var(--bad); } .msg.good { color: var(--done); }
+
+  /* ---------- the team: a vertical line of agents */
+  ol.team { list-style: none; margin: 0 0 8px; padding: 0; position: relative; max-width: 820px; }
+  ol.team::before { content: ""; position: absolute; left: 19px; top: 22px; bottom: 22px; width: 3px; background: var(--rule); border-radius: 2px; }
+  ol.team > li { position: relative; display: grid; grid-template-columns: 42px 1fr; gap: 14px; padding: 10px 0; }
+  .badge { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1;
+    background: var(--surface); border: 3px solid var(--rule); font: 700 16px/1 var(--display); color: var(--slate); }
+  li.s-done .badge { background: var(--done); border-color: var(--done); color: #fff; }
+  li.s-running .badge { border-color: var(--cobalt); color: var(--cobalt); animation: ring 1.4s ease-in-out infinite; }
+  li.s-failed .badge, li.s-blocked .badge { border-color: var(--bad); color: var(--bad); }
+  @keyframes ring { 50% { box-shadow: 0 0 0 6px rgba(39, 71, 216, .15); } }
+  .agent { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 16px; }
+  .agent header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .agent h4 { font: 700 18px/1.2 var(--display); margin: 0; }
+  .agent .state { font-size: 13px; color: var(--slate); }
+  li.s-running .agent .state { color: var(--cobalt); font-weight: 600; }
+  li.s-failed .agent .state { color: var(--bad); font-weight: 600; }
+  .agent .role { margin: 4px 0 0; font-size: 14px; color: var(--slate); }
+  .agent .tools { font-size: 12.5px; color: var(--slate); margin-top: 4px; }
+  .agent .out { margin-top: 10px; font-size: 14px; }
+  .agent .out:empty { display: none; }
+  .agent .out ul { margin: 4px 0; padding-left: 20px; }
+  .agent .err { color: var(--bad); font-size: 14px; margin-top: 8px; white-space: pre-wrap; }
+  .agent .actions { margin-left: auto; }
+
+  /* ---------- search snippet */
+  .snippet { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 20px; max-width: 680px; font-family: arial, sans-serif; }
+  .snippet .u { font-size: 13px; color: #202124; } .snippet .u span { color: #4d5156; }
+  .snippet .t { font-size: 20px; line-height: 1.3; color: #1a0dab; margin: 4px 0 3px; }
+  .snippet .d { font-size: 14px; color: #4d5156; line-height: 1.58; }
+  .counts { font-size: 12.5px; color: var(--slate); margin-top: 8px; font-family: var(--body); }
+  .counts .over { color: var(--bad); font-weight: 600; }
+
+  .frame { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: #fff; }
+  .frame iframe { width: 100%; height: 720px; border: 0; display: block; }
+  .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .imgs figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; font-size: 12.5px; }
+  .imgs img { width: 100%; height: 120px; object-fit: cover; display: block; background: var(--paper); }
+  .imgs figcaption { padding: 7px 9px; color: var(--slate); }
+  .imgs figcaption strong { color: var(--ink); }
+  details.raw summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
+  .confirm { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 18px; max-width: 680px; }
+  .confirm input { width: 18px; height: 18px; margin-top: 2px; }
+  table.list { border-collapse: collapse; width: 100%; max-width: 820px; background: var(--surface); border: 1px solid var(--rule); font-size: 14px; }
+  table.list th, table.list td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  table.list th { font-weight: 600; color: var(--slate); font-size: 13px; }
+
+  aside.log { position: fixed; right: 0; bottom: 0; left: 250px; height: 66px; overflow: auto; cursor: pointer;
+    background: var(--ink); color: #DCE3F2; font: 12.5px/1.6 var(--mono); padding: 12px 20px 10px; }
+  aside.log.open { height: 40vh; cursor: auto; }
+  aside.log::before { content: "Activity (click to expand)"; position: sticky; top: -12px; float: right;
+    color: #8C98B3; font: 12px var(--body); background: var(--ink); padding-left: 8px; }
+  aside.log.open::before { content: "Click to shrink"; cursor: pointer; }
+  aside.log .t { color: #8C98B3; margin-right: 10px; } aside.log .a { color: #9FB3FF; margin-right: 8px; }
+
+  @media (max-width: 820px) {
+    .shell { grid-template-columns: 1fr; } nav.rail { border-right: 0; border-bottom: 1px solid var(--rule); }
+    aside.log { left: 0; } .two { grid-template-columns: 1fr; } .health { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">sitegen<small>An agent team that writes and publishes product review pages on systeme.io</small></h1>
+  <div class="health" id="health" aria-live="polite"></div>
+</header>
+
+<div class="shell">
+  <nav class="rail" aria-label="Pages">
+    <button class="btn small" id="nav-new" style="width:100%">New product page</button>
+    <h2>Product pages</h2>
+    <ul id="jobs"><li><span class="hint">None yet</span></li></ul>
+    <h2>Settings</h2>
+    <ul>
+      <li><button id="nav-accounts">systeme.io accounts</button></li>
+      <li><button id="nav-setup">Agents and API keys</button></li>
+    </ul>
+  </nav>
+
+  <main>
+    <!-- NEW -->
+    <section id="v-new">
+      <h2 class="title">New product page</h2>
+      <p class="lede">Give the team a product name. Research reads what's published about it, SEO plans the page around what people search for, the writer drafts it, compliance fact-checks it, and images finds the pictures. You review the result before anything is published.</p>
+      <form id="new-form">
+        <div class="field"><label for="f-product">Product name</label><input type="text" id="f-product" required placeholder="e.g. ProDentim"></div>
+        <div class="field"><label for="f-link">Your affiliate link</label><input type="url" id="f-link" required placeholder="https://xxxx.hop.clickbank.net/?tid=…"><span class="hint">Every "check the price" button on the page points here.</span></div>
+        <div class="two">
+          <div class="field"><label for="f-account">systeme.io account</label><select id="f-account" required></select></div>
+          <div class="field"><label for="f-locale">Page language</label>
+            <select id="f-locale"><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="it">Italian</option><option value="nl">Dutch</option><option value="hi">Hindi</option></select></div>
+        </div>
+        <div class="field"><label for="f-notes">Notes for the team (optional)</label><textarea id="f-notes" placeholder="e.g. Aim it at adults over 50. Mention the 60-day guarantee if research confirms it."></textarea></div>
+        <button class="btn" type="submit" id="f-go">Start the team</button>
+        <div class="msg" id="new-msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- JOB -->
+    <section id="v-job" hidden>
+      <h2 class="title" id="j-title"></h2>
+      <p class="lede" id="j-sub"></p>
+      <ol class="team" id="team"></ol>
+
+      <div id="j-review" hidden>
+        <h3>How it will look in Google</h3>
+        <div class="snippet" id="snippet"></div>
+        <h3>Page preview</h3>
+        <p class="hint" style="margin-top:-4px">Built from the same blocks that will be published. <a id="preview-open" target="_blank" rel="noopener">Open in a new tab</a></p>
+        <div class="frame"><iframe id="preview" title="Page preview"></iframe></div>
+        <details class="raw">
+          <summary>Edit the page by hand</summary>
+          <div class="field" style="max-width:none"><label for="edit-which">Part to edit</label>
+            <select id="edit-which" style="max-width:320px"><option value="writer">Page content (writer)</option><option value="seo">SEO plan</option><option value="images">Images</option></select></div>
+          <textarea class="code" id="edit-json" spellcheck="false" aria-label="JSON to edit"></textarea>
+          <div class="row" style="margin-top:10px"><button class="btn quiet" id="edit-save">Save changes</button></div>
+          <div class="msg" id="edit-msg" role="status"></div>
+        </details>
+
+        <h3>Publish</h3>
+        <p class="hint" style="margin-top:-4px">Look through the full page first. The preview is built from the same blocks that will be published, and nothing is sent to systeme.io until you deploy.</p>
+        <div id="deploy-box">
+          <div class="row" style="gap:10px; margin-bottom:14px"><button class="btn quiet" id="d-preview" disabled>Preview page</button></div>
+          <label class="confirm"><input type="checkbox" id="d-confirm"><span id="d-confirm-text"></span></label>
+          <button class="btn" id="d-go" disabled>Deploy to systeme.io</button>
+        </div>
+        <div id="deploy-out"></div>
+      </div>
+    </section>
+
+    <!-- ACCOUNTS -->
+    <section id="v-accounts" hidden>
+      <h2 class="title">systeme.io accounts</h2>
+      <p class="lede">One account per product gives each page its own address, like <em>productname.systeme.io</em>. Add each account's MCP key, then sign in once so the deploy agent can set SEO settings for you. Your password is never stored, only the signed-in session on this computer.</p>
+      <table class="list" id="acc-table"></table>
+      <h3>Add an account</h3>
+      <p class="hint" style="max-width:66ch">In that systeme.io account: Settings, then MCP &amp; API keys, then Create under MCP keys. Keys last up to 90 days.</p>
+      <form id="acc-form">
+        <div class="field"><label for="a-label">Name (optional)</label><input type="text" id="a-label" placeholder="e.g. ProDentim account"></div>
+        <div class="field"><label for="a-key">MCP key</label><input type="password" id="a-key" required autocomplete="off"></div>
+        <button class="btn" type="submit" id="a-go">Add account</button>
+        <div class="msg" id="acc-msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- SETUP -->
+    <section id="v-setup" hidden>
+      <h2 class="title">Agents and API keys</h2>
+      <p class="lede">Each agent uses the tools listed. Add missing keys to <code>.env</code> in the project folder and restart sitegen.</p>
+      <table class="list" id="keys-table"></table>
+      <h3>The team</h3>
+      <table class="list" id="agents-table"></table>
+    </section>
+  </main>
+</div>
+
+<aside class="log" id="log" aria-live="polite" aria-label="Activity" title="Click to expand or shrink" onclick="this.classList.toggle('open'); this.scrollTop = this.scrollHeight"><div><span class="t">--:--:--</span>Ready.</div></aside>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let STATUS = null, JOB = null, JOB_ID = null, POLL = null, view = "new";
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null) continue;
+    if (k === "text") n.textContent = v; else if (k === "class") n.className = v; else if (k.startsWith("on")) n[k] = v; else n.setAttribute(k, v);
+  }
+  kids.flat().forEach(k => k != null && k !== false && n.append(k));
+  return n;
+}
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || j));
+  return j;
+}
+function show(v) {
+  view = v;
+  ["new", "job", "accounts", "setup"].forEach(x => $("#v-" + x).hidden = x !== v);
+  if (v !== "job") { clearTimeout(POLL); JOB_ID = null; }
+  document.querySelectorAll("#jobs button").forEach(b => b.classList.toggle("current", b.dataset.id === JOB_ID));
+  window.scrollTo({ top: 0 });
+}
+function list(items) { return el("ul", {}, (items || []).map(t => el("li", { text: t }))); }
+function hostOf(u) { try { return new URL(u).hostname; } catch { return u; } }
+
+// ---------------------------------------------------------------- status
+async function loadStatus() {
+  STATUS = await api("GET", "/api/status");
+  const l = STATUS.llm, tools = Object.values(STATUS.tools), have = tools.filter(Boolean).length;
+  $("#health").replaceChildren(
+    el("span", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "warn") }), `AI: ${l.model || l.provider}${l.key_found ? "" : " (no key)"}`),
+    el("span", {}, el("i", { class: "dot " + (have === tools.length ? "ok" : have ? "warn" : "no") }), `Tool keys: ${have} of ${tools.length}`),
+  );
+  $("#keys-table").replaceChildren(el("tr", {}, el("th", { text: "Service" }), el("th", { text: "Status" })),
+    el("tr", {}, el("td", { text: `AI model (${l.provider})` }), el("td", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "no") }), l.key_found ? ` Key found, model ${l.model}` : (l.provider === "anthropic" ? " Missing: ANTHROPIC_API_KEY, or set LLM_PROVIDER for another model" : l.provider === "local" ? " Local model not running. Start it with: scripts/local-llm.sh" : " Missing: LLM_API_KEY (and LLM_MODEL for the openai provider)"))),
+    ...Object.entries(STATUS.tools).map(([k, ok]) => el("tr", {}, el("td", { text: k }), el("td", {}, el("i", { class: "dot " + (ok ? "ok" : "no") }), ok ? " Key found" : " Missing"))),
+    el("tr", {}, el("td", { text: "PubMed (studies)" }), el("td", {}, el("i", { class: "dot ok" }), " Free, no key needed")));
+  $("#agents-table").replaceChildren(el("tr", {}, el("th", { text: "Agent" }), el("th", { text: "What it does" }), el("th", { text: "Tools" })),
+    ...STATUS.agents.map(a => el("tr", {}, el("td", {}, el("strong", { text: a.title })), el("td", { text: a.role }),
+      el("td", { text: [...a.tools, a.uses_llm ? "AI model" : null].filter(Boolean).join(", ") || "-" }))));
+}
+
+// ---------------------------------------------------------------- accounts
+async function loadAccounts() {
+  const accs = await api("GET", "/api/accounts");
+  $("#f-account").replaceChildren(...(accs.length ? accs.map(a => el("option", { value: a.id, text: a.subdomain || a.label })) : [el("option", { value: "", text: "Add an account first" })]));
+  const t = $("#acc-table");
+  t.replaceChildren(el("tr", {}, el("th", { text: "Account" }), el("th", { text: "MCP key" }), el("th", { text: "Browser sign-in" }), el("th", { text: "" })));
+  if (!accs.length) t.append(el("tr", {}, el("td", { colspan: 4, text: "No accounts yet. Add one below." })));
+  accs.forEach(a => {
+    const s = a.signin;
+    const signState = s?.status === "running" ? "Waiting for you to sign in in the browser window…"
+      : a.signed_in ? `Signed in (saved ${a.session_saved_at.replace("T", " ")})` : "Not signed in";
+    t.append(el("tr", {},
+      el("td", {}, el("strong", { text: a.subdomain || a.label }), el("br"), el("span", { class: "hint", text: a.label })),
+      el("td", { text: a.key_hint }),
+      el("td", {}, el("i", { class: "dot " + (s?.status === "running" ? "run" : a.signed_in ? "ok" : "warn") }), " " + signState,
+        s?.status === "failed" ? el("div", { class: "msg bad", text: s.messages.at(-1) }) : null),
+      el("td", {}, el("div", { class: "row" },
+        el("button", { class: "btn small", text: a.signed_in ? "Sign in again" : "Sign in", onclick: async () => {
+          try { await api("POST", `/api/accounts/${a.id}/sign-in`); loadAccounts(); pollAccounts(); } catch (e) { alert(e.message); } } }),
+        el("button", { class: "btn small danger", text: "Remove", onclick: async () => {
+          if (confirm(`Remove ${a.subdomain || a.label} from sitegen? Nothing changes in systeme.io.`)) { await api("DELETE", `/api/accounts/${a.id}`); loadAccounts(); } } })))));
+  });
+  return accs;
+}
+let accPoll = null;
+function pollAccounts() {
+  clearTimeout(accPoll);
+  accPoll = setTimeout(async () => { const accs = await loadAccounts(); if (accs.some(a => a.signin?.status === "running")) pollAccounts(); }, 2000);
+}
+$("#acc-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("#acc-msg"); $("#a-go").disabled = true; msg.className = "msg"; msg.textContent = "Checking the key with systeme.io…";
+  try {
+    const a = await api("POST", "/api/accounts", { label: $("#a-label").value, mcp_key: $("#a-key").value });
+    msg.className = "msg good"; msg.textContent = `Added ${a.subdomain || a.label}.`; $("#acc-form").reset(); loadAccounts();
+  } catch (err) { msg.className = "msg bad"; msg.textContent = err.message; }
+  $("#a-go").disabled = false;
+};
+
+// ---------------------------------------------------------------- jobs list
+async function loadJobs() {
+  const jobs = await api("GET", "/api/jobs");
+  const ul = $("#jobs"); ul.replaceChildren();
+  if (!jobs.length) return ul.append(el("li", {}, el("span", { class: "hint", text: "None yet" })));
+  jobs.forEach(j => {
+    const failed = Object.values(j.agents).includes("failed");
+    const dot = j.running ? "run" : j.deployed ? "ok" : failed ? "no" : "warn";
+    const b = el("button", { "data-id": j.id, class: j.id === JOB_ID ? "current" : "" }, el("i", { class: "dot " + dot }), j.product);
+    b.onclick = () => openJob(j.id);
+    ul.append(el("li", {}, b));
+  });
+}
+
+// ---------------------------------------------------------------- new job
+$("#new-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("#new-msg"); $("#f-go").disabled = true; msg.textContent = "";
+  try {
+    const { id } = await api("POST", "/api/jobs", { product: $("#f-product").value, affiliate_link: $("#f-link").value,
+      account_id: $("#f-account").value, locale: $("#f-locale").value, notes: $("#f-notes").value });
+    $("#new-form").reset(); await loadJobs(); openJob(id);
+  } catch (err) { msg.className = "msg bad"; msg.textContent = err.message; }
+  $("#f-go").disabled = false;
+};
+
+// ---------------------------------------------------------------- job view
+let seenLog = 0, lastSig = "";
+async function openJob(id) {
+  const fresh = JOB_ID !== id;
+  show("job"); JOB_ID = id;
+  if (fresh) { $("#log").replaceChildren(); seenLog = 0; lastSig = ""; $("#d-confirm").checked = false; $("#edit-json").value = ""; }
+  await refreshJob(true);
+}
+async function refreshJob(force = false) {
+  clearTimeout(POLL);
+  if (view !== "job" || !JOB_ID) return;
+  JOB = await api("GET", `/api/jobs/${JOB_ID}`);
+  JOB.log.slice(seenLog).forEach(l => {
+    $("#log").append(el("div", {}, el("span", { class: "t", text: l.t }), el("span", { class: "a", text: l.agent }), l.msg));
+  });
+  if (JOB.log.length > seenLog) $("#log").scrollTop = $("#log").scrollHeight;
+  seenLog = JOB.log.length;
+  const sig = JSON.stringify([JOB.agents, Object.keys(JOB.outputs), JOB.running, JOB.log.length]);
+  if (force || sig !== lastSig) { lastSig = sig; renderJob(); loadJobs(); }
+  if (JOB.running) POLL = setTimeout(() => refreshJob(), 2000);
+}
+
+function agentOutput(key, o) {
+  if (!o) return null;
+  switch (key) {
+    case "research": return el("div", {}, el("p", { style: "margin:0 0 6px", text: o.summary }),
+      el("div", {}, `${o.ingredients_or_features.length} ingredients or features, ${o.customer_quotes.length} real customer quotes, ${o.studies.length} studies`,
+        o.official_url ? ", official site: " : "", o.official_url ? el("a", { href: o.official_url, target: "_blank", rel: "noopener", text: hostOf(o.official_url) }) : null),
+      o.open_questions.length ? el("div", {}, el("strong", { text: "Couldn't confirm: " }), o.open_questions.join("; ")) : null);
+    case "seo": return el("div", {}, el("div", {}, el("strong", { text: "Main keyword: " }), o.primary_keyword),
+      el("div", { text: `${o.outline.length} sections, ${o.faq_questions.length} FAQ questions` }));
+    case "writer": return el("div", {}, el("div", { text: `${o.sections.length} sections, ${o.faqs.length} FAQs` }), list(o.sections.map(s => s.heading)));
+    case "compliance": return el("div", {},
+      el("div", { class: o.passed ? "msg good" : "msg bad", text: o.passed ? `Passed${o.revised ? " after the writer fixed the flagged issues" : ""}.` : "Still has must-fix issues. Fix them by hand below, or run the writer again." }),
+      o.issues.length ? list(o.issues.map(i => `${i.severity === "must_fix" ? "Must fix" : "Suggestion"} (${i.section_key}): ${i.problem}`)) : null);
+    case "images": return el("div", {},
+      el("div", { class: "imgs" }, o.images.map(i => el("figure", {}, el("img", { src: i.url, alt: i.alt, loading: "lazy" }),
+        el("figcaption", {}, el("strong", { text: i.slot }), el("br"), i.license, i.source_page ? el("br") : null,
+          i.source_page ? el("a", { href: i.source_page, target: "_blank", rel: "noopener", text: "Source" }) : null)))),
+      o.missing.length ? el("div", { class: "msg bad", text: "No image found for: " + o.missing.join(", ") }) : null);
+    case "deploy": return el("div", {}, el("a", { href: o.page_url, target: "_blank", rel: "noopener", text: o.page_url }));
+  }
+}
+
+function renderJob() {
+  const j = JOB;
+  $("#j-title").textContent = j.product;
+  $("#j-sub").replaceChildren(`Account: ${j.account_id}. Buttons go to `, el("code", { text: j.affiliate_link }));
+  const team = $("#team"); team.replaceChildren();
+  STATUS.agents.forEach((a, i) => {
+    const st = j.agents[a.key] || {};
+    const status = st.status || (j.outputs[a.key] ? "done" : "idle");
+    const label = { running: "Working", done: "Done", failed: "Failed", blocked: "Waiting for an earlier agent", waiting: "Queued",
+      idle: a.key === "deploy" ? "Runs when you deploy" : "Not started" }[status];
+    const dur = st.started && st.finished ? ` in ${Math.max(1, Math.round(st.finished - st.started))}s` : "";
+    const canRun = !j.running && a.key !== "deploy" && a.needs.every(n => j.outputs[n]);
+    team.append(el("li", { class: "s-" + status },
+      el("span", { class: "badge", text: status === "done" ? "✓" : String(i + 1) }),
+      el("div", { class: "agent" },
+        el("header", {}, el("h4", { text: a.title }), el("span", { class: "state", text: label + (status === "done" ? dur : "") }),
+          canRun ? el("span", { class: "actions" }, el("button", { class: "btn quiet small", text: j.outputs[a.key] ? "Run again" : "Run",
+            title: "Runs this agent and the ones after it", onclick: () => rerun(a.key) })) : null),
+        el("p", { class: "role", text: a.role }),
+        el("div", { class: "tools", text: "Uses: " + ([...a.tools, a.uses_llm ? "AI model" : null].filter(Boolean).join(", ") || "-") }),
+        st.error ? el("div", { class: "err", text: st.error }) : null,
+        el("div", { class: "out" }, agentOutput(a.key, j.outputs[a.key])))));
+  });
+
+  const w = j.outputs.writer;
+  $("#j-review").hidden = !w;
+  if (!w) return;
+  const host = j.outputs.deploy ? hostOf(j.outputs.deploy.page_url) : `${j.account_id}.systeme.io`;
+  const tl = w.title_tag.length, dl = w.meta_description.length;
+  $("#snippet").replaceChildren(
+    el("div", { class: "u" }, host, el("span", { text: ` › ${w.slug}` })), el("div", { class: "t", text: w.title_tag }), el("div", { class: "d", text: w.meta_description }),
+    el("div", { class: "counts" }, el("span", { class: tl > 60 ? "over" : "", text: `Title ${tl}/60` }), ", ", el("span", { class: dl > 155 ? "over" : "", text: `description ${dl}/155` })));
+  const src = `/api/jobs/${j.id}/preview?v=${Object.keys(j.outputs).length}-${j.log.length}`;
+  if ($("#preview").dataset.src !== src) { $("#preview").src = src; $("#preview").dataset.src = src; }
+  $("#preview-open").href = `/api/jobs/${j.id}/preview`;
+  loadEditor();
+
+  const d = j.outputs.deploy, dep = j.agents.deploy || {};
+  $("#d-confirm-text").textContent = `Create a new funnel and page in the ${j.account_id} systeme.io account${d ? " (another copy; this page was deployed before)" : ""}.`;
+  $("#d-go").disabled = j.running || !$("#d-confirm").checked;
+  $("#d-preview").disabled = !j.outputs.writer;
+  $("#d-go").textContent = dep.status === "running" ? "Deploying…" : "Deploy to systeme.io";
+  const out = $("#deploy-out"); out.replaceChildren();
+  if (d) {
+    const v = d.verification || {};
+    out.append(el("div", { class: "note good" },
+      el("p", { style: "margin:0 0 6px" }, el("strong", { text: "Live: " }), el("a", { href: d.page_url, target: "_blank", rel: "noopener", text: d.page_url })),
+      el("p", { style: "margin:0 0 6px" }, el("a", { href: d.dashboard_url, target: "_blank", rel: "noopener", text: "Open the funnel in systeme.io" })),
+      el("div", { text: `Live check: ${v.affiliate_links ?? 0} affiliate links, ${v.images ?? 0} images, FAQ schema ${v.faq_schema ? "present" : "missing"}, title tag ${v.title ? "set" : "not set yet"}.` })),
+      el("h3", { text: "Still to do in systeme.io" }), list(d.still_to_do),
+      el("table", { class: "list" }, Object.entries(d.seo_checklist).map(([k, v]) => el("tr", {}, el("th", { text: k }),
+        el("td", {}, el("code", { text: v || "-" }), " ", v ? el("button", { class: "btn quiet small", text: "Copy", onclick: () => navigator.clipboard.writeText(v) }) : null)))));
+  }
+}
+$("#d-preview").onclick = () => window.open(`/api/jobs/${JOB_ID}/preview`, "_blank", "noopener");
+$("#d-confirm").onchange = () => { $("#d-go").disabled = !$("#d-confirm").checked || JOB?.running; };
+$("#d-go").onclick = async () => {
+  try { await api("POST", `/api/jobs/${JOB_ID}/deploy`, { confirm: $("#d-confirm").checked }); $("#d-confirm").checked = false; refreshJob(true); }
+  catch (e) { alert(e.message); }
+};
+async function rerun(key) {
+  try { await api("POST", `/api/jobs/${JOB_ID}/agents/${key}/run`); refreshJob(true); } catch (e) { alert(e.message); }
+}
+
+function loadEditor() {
+  const k = $("#edit-which").value, o = JOB?.outputs[k];
+  if (document.activeElement !== $("#edit-json") && !$("#edit-json").dataset.dirty) $("#edit-json").value = o ? JSON.stringify(o, null, 2) : "";
+}
+$("#edit-json").oninput = () => { $("#edit-json").dataset.dirty = "1"; };
+$("#edit-which").onchange = () => { delete $("#edit-json").dataset.dirty; loadEditor(); $("#edit-msg").textContent = ""; };
+$("#edit-save").onclick = async () => {
+  const msg = $("#edit-msg");
+  try {
+    await api("PUT", `/api/jobs/${JOB_ID}/outputs/${$("#edit-which").value}`, JSON.parse($("#edit-json").value));
+    msg.className = "msg good"; msg.textContent = "Saved. The preview now shows your changes.";
+    delete $("#edit-json").dataset.dirty; refreshJob(true);
+  } catch (e) { msg.className = "msg bad"; msg.textContent = e.message; }
+};
+
+// ---------------------------------------------------------------- nav + boot
+$("#nav-new").onclick = () => show("new");
+$("#nav-accounts").onclick = () => { show("accounts"); loadAccounts(); };
+$("#nav-setup").onclick = () => show("setup");
+(async () => {
+  await loadStatus();
+  await loadAccounts();
+  await loadJobs();
+  show("new");
+})();
+</script>
+</body>
+</html>
