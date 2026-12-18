@@ -77,6 +77,7 @@ class SEOAgent(Agent):
         hero = next((o for o in result.outline if o.key == "hero"), None)
         if hero:
             result.outline.remove(hero)
+        del result.outline[11:]  # room for the hero within the 12-section limit
         result.outline.insert(0, OutlineItem(key="hero", heading=result.h1, level=1,
                                              purpose="2-3 sentence intro: what this review covers, with the affiliate disclosure",
                                              keywords=[result.primary_keyword]))

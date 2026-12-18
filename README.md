@@ -32,14 +32,14 @@ cd Website_Generator
 uv sync                              # installs Python 3.14 and the dependencies
 uv run playwright install chromium
 cp .env.example .env                 # then fill in the keys below
-scripts/local-llm.sh                 # starts the local AI model (see "Local model")
+scripts/local-llm.sh                 # starts the local AI model (or use Ollama, see "Ollama")
 uv run sitegen-web                   # opens http://127.0.0.1:8765
 ```
 
 | Key in `.env` | Needed for | Where to get it |
 |---|---|---|
 | `SYSTEME_IO_MCP` | Deploy | systeme.io: Settings, MCP & API keys, MCP keys (expires within 90 days) |
-| `LLM_PROVIDER=local` | Research, SEO, Writer, Compliance | Nothing to sign up for: a model on your computer. Or Groq, Claude or any OpenAI-compatible API: see "Swapping LLMs" |
+| `LLM_PROVIDER=local` or `ollama` | Research, SEO, Writer, Compliance | Nothing to sign up for: a model on your computer (llama.cpp via `scripts/local-llm.sh`, or Ollama). Or Groq, Claude or any OpenAI-compatible API: see "Swapping LLMs" |
 | `TAVILY_API_KEY` | Research | tavily.com (free tier) |
 | `SERPER_API_KEY` | SEO, Images | serper.dev (free credits) |
 | `UNSPLASH_ACCESS_KEY` | Images | unsplash.com/developers (free). `PEXELS_API_KEY` is optional |
@@ -74,6 +74,7 @@ results disclaimers. The compliance agent enforces them before anything is publi
 
 `src/sitegen/llm/` has one small class per provider behind a common `LLM` interface (`complete` and `complete_json`).
 
+- `ollama`: any model in Ollama (see "Ollama").
 - `local`: a model on this computer through llama.cpp's server (default `http://127.0.0.1:8081/v1`). Replies are
   constrained to the JSON schema by llama.cpp's grammar, and the context size is read from the server.
 - `groq`: Groq (default model `openai/gpt-oss-120b`).
@@ -90,6 +91,37 @@ On a paid Groq tier, or on Claude, each agent makes one or two requests and noth
 Set `LLM_PROVIDER`, `LLM_MODEL` and, if needed, `LLM_BASE_URL` and `LLM_API_KEY`. To add a provider, subclass `LLM`
 and register it in `llm/__init__.py`. Structured output is checked against a JSON schema, and validation errors
 are sent back to the model.
+
+## Ollama
+
+To use a model you run with [Ollama](https://ollama.com) (macOS: `brew install ollama`, or the Ollama app), for
+example Gemma 4 E2B or Qwen3.5 4B:
+
+```bash
+ollama pull gemma4:e2b-it-qat        # or: ollama pull qwen3.5:4b
+```
+
+`.env`:
+
+```bash
+LLM_PROVIDER=ollama
+LLM_MODEL=gemma4:e2b-it-qat          # any model from `ollama list`
+# LLM_BASE_URL=http://127.0.0.1:11434   (the default)
+# LLM_CONTEXT=16384                     (context window in tokens; capped at the model's maximum)
+```
+
+The app talks to Ollama's native API, not its OpenAI-compatible one, so that it can:
+- **set the context window.** Otherwise Ollama uses a small default and silently cuts long prompts.
+- **turn thinking off.** qwen3.5 thinks by default, which is slow and adds nothing here.
+- **constrain every reply to the agent's JSON schema.**
+- **keep memory use down.** It unloads the model every 8 requests, because Ollama keeps old prompts in RAM.
+
+The Ollama app must be running. **Agents and API keys** in the web app tells you if it isn't, or if the model
+hasn't been pulled yet. You don't need `scripts/local-llm.sh` with Ollama; that script is for llama.cpp.
+
+**Other model servers** (LM Studio, vLLM, a llama.cpp you run yourself): use `LLM_PROVIDER=openai` with
+`LLM_BASE_URL` and `LLM_MODEL`, and set `LLM_CONTEXT` to the model's context size, so the agents split their work
+to fit a small context.
 
 ## Local model
 

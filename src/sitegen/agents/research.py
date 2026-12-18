@@ -7,6 +7,7 @@ are looked up afterwards for the ingredients the dossier names.
 from __future__ import annotations
 
 import json
+import re
 
 from ..tools import ToolError, pubmed, web
 from .base import RULES, Agent
@@ -38,6 +39,27 @@ SYSTEM = f"""You are a careful product researcher. From the search results given
 {RULES}"""
 
 
+_FDA = re.compile(r"(?<!not )(?<!not been )(?:\bFDA[- ]approv|\bapproved by the FDA)", re.I)  # "is not FDA approved" may stay
+
+
+def drop_fda_approval(dossier: ResearchDossier) -> ResearchDossier:
+    """Remove "FDA approved" from the notes on products with ingredients. Sellers often say it, the FDA doesn't
+    approve supplements, and small models repeat whatever the notes say. risky_claims keeps it, as a warning."""
+    if not dossier.ingredient_names:
+        return dossier
+
+    def clean(text: str) -> str:
+        text = re.sub(r",?\s+and\s+(?:(?:it\s+)?(?:is|are)\s+)?FDA[- ]approved(?=\s*(?:[.,;]|$))", "", text, flags=re.I)
+        return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not _FDA.search(s))
+
+    data = dossier.model_dump()
+    data["summary"] = clean(data["summary"])
+    for key, items in data.items():
+        if isinstance(items, list) and key != "risky_claims":
+            data[key] = [x for x in items if not _FDA.search(str(x))]
+    return ResearchDossier.model_validate(data)
+
+
 class ResearchAgent(Agent):
     key = "research"
     title = "Research"
@@ -66,7 +88,7 @@ class ResearchAgent(Agent):
         schema = ResearchDossier.model_json_schema()
         found = json.dumps(list(results.values()), ensure_ascii=False)[: self.room(SYSTEM, head, schema=schema, cap=60_000)]
         data = self.llm.complete_json(SYSTEM, head + found + "\n\nWrite the ResearchDossier.", schema, max_tokens=8_000)
-        dossier = ResearchDossier.model_validate(data)
+        dossier = drop_fda_approval(ResearchDossier.model_validate(data))
 
         studies: list[Study] = []
         for name in dossier.ingredient_names[:4]:

@@ -54,25 +54,45 @@ def _background(job_id: str, fn, *args) -> None:
 
 
 # ------------------------------------------------------------------ status
+def _llm_check(provider: str) -> tuple[bool, str]:
+    """Is the AI model usable? Returns (ok, what to do if not)."""
+    import httpx2
+
+    model = settings.llm_model
+    if provider == "anthropic":
+        ok = bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN") or settings.llm_api_key
+                  or (Path.home() / ".config" / "anthropic").exists())
+        return ok, "Missing: ANTHROPIC_API_KEY, or set LLM_PROVIDER for another model"
+    if provider == "groq":
+        return bool(settings.llm_api_key or os.getenv("GROQ_API_KEY")), "Missing: LLM_API_KEY (your Groq key)"
+    if provider == "local":
+        base = (settings.llm_base_url or "http://127.0.0.1:8081/v1").rstrip("/").removesuffix("/v1")
+        try:
+            return httpx2.get(base + "/health", timeout=2).status_code == 200, "Local model is still loading. Try again in a few seconds"
+        except Exception:
+            return False, "Local model not running. Start it with: scripts/local-llm.sh"
+    if provider == "ollama":
+        if not model:
+            return False, "Set LLM_MODEL to an Ollama model, e.g. gemma4:e2b-it-qat"
+        base = (settings.llm_base_url or "http://127.0.0.1:11434").rstrip("/").removesuffix("/v1")
+        try:
+            names = {m["name"] for m in httpx2.get(base + "/api/tags", timeout=3).json().get("models", [])}
+        except Exception:
+            return False, "Ollama isn't running. Start the Ollama app (or run: ollama serve)"
+        pulled = model in names or f"{model}:latest" in names
+        return pulled, "" if pulled else f"Model not downloaded yet. Run: ollama pull {model}"
+    ok = bool(model and (settings.llm_api_key or os.getenv("OPENAI_API_KEY") or settings.llm_base_url))
+    return ok, "Missing: LLM_MODEL plus LLM_API_KEY or LLM_BASE_URL"
+
+
 @app.get("/api/status")
 def status():
     provider = settings.llm_provider
-    has_llm_key = bool(
-        os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN") or settings.llm_api_key
-        or (Path.home() / ".config" / "anthropic").exists()
-    ) if provider == "anthropic" else bool(settings.llm_api_key or os.getenv("GROQ_API_KEY")) if provider == "groq" \
-        else bool(settings.llm_model and (settings.llm_api_key or os.getenv("OPENAI_API_KEY") or settings.llm_base_url))
-    if provider == "local":
-        import httpx2
-        base = (settings.llm_base_url or "http://127.0.0.1:8081/v1").rstrip("/").removesuffix("/v1")
-        try:
-            has_llm_key = httpx2.get(base + "/health", timeout=2).status_code == 200
-        except Exception:
-            has_llm_key = False
+    ok, problem = _llm_check(provider)
     default_model = {"anthropic": "claude-opus-5-5", "groq": "openai/gpt-oss-120b"}.get(provider)
     return {
-        "llm": {"provider": provider, "model": settings.llm_model or default_model,
-                "key_found": has_llm_key},
+        "llm": {"provider": provider, "model": settings.llm_model or default_model, "key_found": ok,
+                "problem": "" if ok else problem},
         "tools": settings.tool_keys(),
         "agents": [a.describe() | {"uses_llm": a.uses_llm} for a in ALL_AGENTS],
     }

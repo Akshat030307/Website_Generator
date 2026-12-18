@@ -155,7 +155,7 @@ class SmallLLM(StubLLM):
             return json.dumps({k: PAGE[k] for k in ("accent_color", "disclosure", "disclaimers", "image_slots")}
                               | {"sections": [{"key": s["key"], "image_slot": s["image_slot"], "cta_label": s["cta_label"]} for s in PAGE["sections"]]})
         if "write sections" in system:
-            keys = [k for k in ("hero", "what-is") if f'"key": "{k}"' in prompt]
+            keys = [k for k in ("hero", "what-is") if f'"key": "{k}"' in prompt][:1]  # like gemma4: answers one of two
             return json.dumps({"sections": [{"key": k, "html": f"<p>{k} text. We may earn a commission.</p>"} for k in keys]})
         if "answer FAQ" in system:
             return json.dumps({"faqs": PAGE["faqs"]})
@@ -179,3 +179,29 @@ def test_small_limit_model_splits_the_work(tmp_path, monkeypatch, job):
     assert [s["key"] for s in page["sections"]] == ["hero", "what-is"]
     report = j.load_output("compliance")
     assert report["revised"] and report["passed"]
+
+
+def test_seo_keeps_the_outline_within_its_limit(job, monkeypatch):
+    """A model that fills all 12 outline slots still leaves room for the hero section."""
+    j, llm = job
+    full = dict(SEO, outline=[{"key": f"s{i}", "heading": f"Section {i}", "level": 2, "purpose": "x"} for i in range(12)])
+    original = llm.complete
+    monkeypatch.setattr(llm, "complete", lambda system, prompt, **k: json.dumps(full) if "SEO strategist" in system else original(system, prompt, **k))
+    orchestrator.run_agent(j, "research")
+    orchestrator.run_agent(j, "seo")
+    from sitegen.agents.models import SEOPlan
+    plan = j.load_output("seo", SEOPlan)                   # must validate when the writer loads it
+    assert len(plan.outline) == 12 and plan.outline[0].key == "hero" and plan.outline[0].level == 1
+
+
+def test_fda_approved_claims_are_removed_from_supplement_notes():
+    from sitegen.agents.models import ResearchDossier
+    from sitegen.agents.research import drop_fda_approval
+    notes = dict(DOSSIER, summary="A chewable probiotic. It is made in a GMP-certified facility and is FDA approved.",
+                 risky_claims=["FDA approved"],
+                 benefits_claimed=[{"claim": "It is approved by the FDA", "sources": [SRC]}, {"claim": "Fresh breath", "sources": [SRC]}],
+                 side_effects_and_cautions=[{"claim": "It is not FDA approved", "sources": [SRC]}])
+    out = drop_fda_approval(ResearchDossier.model_validate(notes))
+    assert out.summary == "A chewable probiotic. It is made in a GMP-certified facility."
+    assert [f.claim for f in out.benefits_claimed] == ["Fresh breath"]
+    assert len(out.side_effects_and_cautions) == 1 and out.risky_claims == ["FDA approved"]

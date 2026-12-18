@@ -144,6 +144,8 @@ RULES = """House rules for every page (non-negotiable):
 - Prices and guarantees only as the dossier states them. No invented discounts, countdowns or scarcity.
 - Write as the reviewer to the reader ("we found", "we could not confirm"). Never mention "the dossier", "the
   research" or "the sources" as such, and never put words in the maker's mouth that the research doesn't show.
+- The FDA does not approve dietary supplements. Never write that a supplement is "FDA approved" or that its maker
+  says so; leave it out. If a question asks about it, answer: "No. The FDA does not approve dietary supplements."
 - Every page carries an affiliate disclosure near the top and in the footer, plus the disclaimers its category
   needs (FDA/medical for supplements, earnings for money products).
 """

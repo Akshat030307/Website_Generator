@@ -10,6 +10,7 @@ PROVIDERS = {
     "openai": "sitegen.llm.openai_llm:OpenAICompatLLM",
     "groq": "sitegen.llm.openai_llm:GroqLLM",
     "local": "sitegen.llm.openai_llm:LocalLLM",
+    "ollama": "sitegen.llm.ollama_llm:OllamaLLM",
 }
 
 

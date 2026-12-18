@@ -75,8 +75,8 @@ class LLM(ABC):
 
 
 def extract_json(text: str) -> Any:
-    """Parse JSON from a reply, tolerating ``` fences or prose around one JSON object."""
-    text = text.strip()
+    """Parse JSON from a reply, tolerating ``` fences, prose, or a model's <think>...</think> block around it."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S | re.I).strip()
     fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
     if fence:
         text = fence.group(1).strip()

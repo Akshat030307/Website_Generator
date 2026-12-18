@@ -162,16 +162,24 @@ class WriterAgent(Agent):
         # 2. Sections, a few per request, each with only the research it needs.
         headings = "\n".join(f"- {o.heading}" for o in outline)
         html: dict[str, str] = {}
-        for group in _groups(outline, 2):
+        def write(group: list) -> None:
             asks = json.dumps([o.model_dump() for o in group], ensure_ascii=False)
             head = (f"Language: {lang}\nOperator notes: {notes}\nAffiliate disclosure (use in the hero): {frame['disclosure']}\n"
                     f"Primary keyword: {seo.primary_keyword}\n\nThe whole page, for flow:\n{headings}\n\n"
-                    f"Write these sections:\n{asks}\n\n")
+                    f"Write these {len(group)} section(s), one entry each with its key. "
+                    f"Each is 180-300 words (the hero 50-90):\n{asks}\n\n")
             topic = " ".join(f"{o.key} {o.heading} {o.purpose}" for o in group)
             research = dossier_for(dossier, topic, self.room(SECTION_SYSTEM, head, schema=SECTIONS_SCHEMA))
             got = self.llm.complete_json(SECTION_SYSTEM, head + f"Research:\n{research}", SECTIONS_SCHEMA, max_tokens=12_000)
             for item in got["sections"]:
-                html[item["key"]] = _strip_heading(item["html"])
+                if item.get("html"):
+                    html[item["key"]] = _strip_heading(item["html"])
+
+        for group in _groups(outline, 2):
+            write(group)
+            for o in group:  # small models sometimes answer only one of two: ask once more for the one missing
+                if not html.get(o.key):
+                    write([o])
             self.log(f"Wrote: {', '.join(o.heading for o in group)}")
 
         # 3. FAQ, in batches.

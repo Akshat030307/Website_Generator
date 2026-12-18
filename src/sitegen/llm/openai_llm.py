@@ -17,6 +17,14 @@ from .base import LLM, LLMError
 class OpenAICompatLLM(LLM):
     provider = "openai"
 
+    def input_budget(self) -> int | None:
+        """Set LLM_CONTEXT (the model's context size) for small local models, so agents split their work."""
+        override = os.getenv("LLM_MAX_INPUT_TOKENS")
+        if override:
+            return int(override)
+        ctx = os.getenv("LLM_CONTEXT")
+        return int(int(ctx) * 0.55) if ctx else None
+
     def __init__(self, model: str | None = None, api_key: str | None = None, base_url: str | None = None, **_):
         if not model:
             raise LLMError("Set LLM_MODEL (or --model) for the openai provider.")

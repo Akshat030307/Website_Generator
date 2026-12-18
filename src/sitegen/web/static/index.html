@@ -263,11 +263,11 @@ async function loadStatus() {
   STATUS = await api("GET", "/api/status");
   const l = STATUS.llm, tools = Object.values(STATUS.tools), have = tools.filter(Boolean).length;
   $("#health").replaceChildren(
-    el("span", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "warn") }), `AI: ${l.model || l.provider}${l.key_found ? "" : " (no key)"}`),
+    el("span", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "warn") }), `AI: ${l.model || l.provider}${l.key_found ? "" : " (not ready)"}`),
     el("span", {}, el("i", { class: "dot " + (have === tools.length ? "ok" : have ? "warn" : "no") }), `Tool keys: ${have} of ${tools.length}`),
   );
   $("#keys-table").replaceChildren(el("tr", {}, el("th", { text: "Service" }), el("th", { text: "Status" })),
-    el("tr", {}, el("td", { text: `AI model (${l.provider})` }), el("td", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "no") }), l.key_found ? ` Key found, model ${l.model}` : (l.provider === "anthropic" ? " Missing: ANTHROPIC_API_KEY, or set LLM_PROVIDER for another model" : l.provider === "local" ? " Local model not running. Start it with: scripts/local-llm.sh" : " Missing: LLM_API_KEY (and LLM_MODEL for the openai provider)"))),
+    el("tr", {}, el("td", { text: `AI model (${l.provider})` }), el("td", {}, el("i", { class: "dot " + (l.key_found ? "ok" : "no") }), l.key_found ? ` Ready, model ${l.model}` : ` ${l.problem}`)),
     ...Object.entries(STATUS.tools).map(([k, ok]) => el("tr", {}, el("td", { text: k }), el("td", {}, el("i", { class: "dot " + (ok ? "ok" : "no") }), ok ? " Key found" : " Missing"))),
     el("tr", {}, el("td", { text: "PubMed (studies)" }), el("td", {}, el("i", { class: "dot ok" }), " Free, no key needed")));
   $("#agents-table").replaceChildren(el("tr", {}, el("th", { text: "Agent" }), el("th", { text: "What it does" }), el("th", { text: "Tools" })),

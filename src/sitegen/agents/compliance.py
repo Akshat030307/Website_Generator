@@ -13,6 +13,7 @@ dossier and the rules below. Flag as must_fix: any fact not supported by the dos
 fact, any item from risky_claims, disease or cure language, invented testimonials/names/ratings/numbers, invented
 prices, discounts or urgency, any claim to be the official site, a missing affiliate disclosure, or missing
 category disclaimers. Flag weaker wording or SEO issues as suggestion. passed is true only with no must_fix.
+Telling readers to ask a doctor or pharmacist is a safe disclaimer, not medical advice: don't flag it.
 {RULES}
 FTC: the disclosure must be clear and near the top, not only in the footer."""
 
